@@ -1,5 +1,8 @@
 # AvioWeave Menagerie
 
+<img src="icon.svg" width="72" height="72" alt="icon" align="right">
+
+
 Larger animals for browser flight sims: Smithsonian Conservation Biology Institute-style exotics and rural/farm livestock.
 
 Part of the [AvioWeave](https://github.com/avioweave) family.
