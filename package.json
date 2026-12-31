@@ -1,0 +1,50 @@
+{
+  "name": "@avioweave/menagerie",
+  "version": "0.1.0",
+  "description": "AvioWeave Menagerie: procedural three.js larger animals for browser flight sims -- Siberian Tiger, African Lion, Quarter Horse, Holstein Cow and Rhode Island Red chicken -- each with idle plus real locomotion (walk, run, graze or peck). SCBI-style exotic megafauna plus rural/farm livestock, distinct from avioweave/wildlife's small-native-species scope and avioweave/pets' household-companion scope. Part of the AvioWeave family.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser-demo.mjs"
+  },
+  "peerDependencies": {
+    "three": ">=0.160.0"
+  },
+  "devDependencies": {
+    "three": "^0.170.0"
+  },
+  "keywords": [
+    "avioweave",
+    "three",
+    "threejs",
+    "procedural",
+    "menagerie",
+    "animals",
+    "livestock",
+    "exotics",
+    "tiger",
+    "lion",
+    "horse",
+    "cow",
+    "chicken",
+    "flight-simulator",
+    "smithsonian-conservation-biology-institute"
+  ],
+  "author": "Lewis Moten",
+  "license": "MIT",
+  "homepage": "https://avioweave.github.io/menagerie/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avioweave/menagerie.git"
+  }
+}
