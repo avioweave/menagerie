@@ -1,7 +1,9 @@
 // Quadrupeds: one shared articulated builder parameterized per species preset. Covers both halves of this
-// repo's scope -- exotic SCBI-style megafauna (tiger, lion) and farm livestock (horse, cow) -- since all four
-// share the same basic body plan: torso + 4 hinged legs + head + tail. Species-specific detail (big-cat
-// stripes/mane, a horse's long neck+mane+tail, a cow's udder+horns) is added on top of the shared rig.
+// repo's scope -- exotic SCBI-style megafauna (tiger, lion) and farm livestock (horse, cow, goat, sheep,
+// pig, donkey) -- since all share the same basic body plan: torso + 4 hinged legs + head + tail.
+// Species-specific detail (big-cat stripes/mane, a horse's long neck+mane+tail, a cow's udder+horns, a
+// goat's horns+beard, a sheep's wool, a pig's flat snout+curly tail, a donkey's long ears+mane) is added
+// on top of the shared rig.
 import * as THREE from 'three';
 import { makeRng, between } from './rng.js';
 
@@ -25,6 +27,26 @@ export const QUADRUPED_PRESETS = {
     bodyColor: 0xede6da, bellyColor: 0xfbf8f1, patchColor: 0x24211d, bodyLen: 1.5, bodyRad: 0.42, legLen: 0.62,
     legRad: 0.1, headRad: 0.24, neckLen: 0.3, tailLen: 0.65, earRad: 0.09, stripes: false, mane: false,
     horns: true, patches: true, gaitHz: 1.1, runHz: 1.9,
+  },
+  goat: {
+    bodyColor: 0xcfc9b8, bellyColor: 0xe9e4d6, bodyLen: 0.85, bodyRad: 0.22, legLen: 0.5, legRad: 0.055,
+    headRad: 0.14, neckLen: 0.18, tailLen: 0.22, earRad: 0.09, stripes: false, mane: false, horns: true,
+    hornLen: 0.55, hornCurve: true, beard: true, gaitHz: 1.8, runHz: 3.4,
+  },
+  sheep: {
+    bodyColor: 0xe8e4d8, bellyColor: 0xf2efe6, bodyLen: 0.95, bodyRad: 0.3, legLen: 0.42, legRad: 0.055,
+    headRad: 0.14, neckLen: 0.14, tailLen: 0.18, earRad: 0.06, stripes: false, mane: false, horns: false,
+    wool: true, gaitHz: 1.5, runHz: 2.8,
+  },
+  pig: {
+    bodyColor: 0xe8a8ab, bellyColor: 0xf3c9cb, bodyLen: 1.0, bodyRad: 0.32, legLen: 0.32, legRad: 0.08,
+    headRad: 0.2, neckLen: 0.1, tailLen: 0.22, earRad: 0.11, stripes: false, mane: false, horns: false,
+    snoutFlat: true, tailCurl: true, gaitHz: 1.6, runHz: 2.9,
+  },
+  donkey: {
+    bodyColor: 0x7d746a, bellyColor: 0xcdc6bb, bodyLen: 1.2, bodyRad: 0.28, legLen: 0.78, legRad: 0.07,
+    headRad: 0.16, neckLen: 0.4, tailLen: 0.5, earRad: 0.16, stripes: false, mane: true, maneOnNeck: true,
+    horns: false, gaitHz: 1.5, runHz: 2.9,
   },
 };
 
@@ -63,6 +85,27 @@ function addPatches(group, cfg) {
   return patches;
 }
 
+// Wool: a scatter of small bump spheres over the body surface, reading as a fluffy fleece coat (sheep).
+function addWool(group, bodyMat, cfg, rng) {
+  const hipY = cfg.legLen + cfg.bodyRad;
+  const wool = [];
+  const rows = 5, cols = 8;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const u = (c + 0.5) / cols;
+      const x = -cfg.bodyLen / 2 + u * cfg.bodyLen;
+      const ang = (r / rows) * Math.PI - Math.PI / 2;
+      const y = hipY + Math.cos(ang) * cfg.bodyRad * 0.95;
+      const z = Math.sin(ang) * cfg.bodyRad * 0.95;
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(cfg.bodyRad * (0.3 + between(rng, 0, 0.08)), 6, 5), bodyMat);
+      tuft.position.set(x, y, z);
+      group.add(tuft);
+      wool.push(tuft);
+    }
+  }
+  return wool;
+}
+
 export function buildQuadruped(preset = 'horse', opts = {}) {
   const cfg = QUADRUPED_PRESETS[preset] || QUADRUPED_PRESETS.horse;
   const rng = makeRng(opts.seed ?? 1);
@@ -87,6 +130,7 @@ export function buildQuadruped(preset = 'horse', opts = {}) {
 
   const stripes = cfg.stripes ? addStripes(group, bodyMat, cfg) : [];
   const patches = cfg.patches ? addPatches(group, cfg) : [];
+  const wool = cfg.wool ? addWool(group, bodyMat, cfg, rng) : [];
 
   // Neck + head pivot, mounted at the front of the body.
   const headPivot = new THREE.Group();
@@ -99,9 +143,17 @@ export function buildQuadruped(preset = 'horse', opts = {}) {
   const head = new THREE.Mesh(new THREE.SphereGeometry(cfg.headRad, 10, 8), bodyMat);
   head.position.set(cfg.neckLen * 0.75, cfg.neckLen * 0.45, 0);
   headPivot.add(head);
-  const snout = new THREE.Mesh(new THREE.CapsuleGeometry(cfg.headRad * 0.4, cfg.headRad * 0.6, 4, 6), bodyMat);
-  snout.rotation.z = Math.PI / 2;
-  snout.position.set(cfg.neckLen * 0.75 + cfg.headRad * 0.75, cfg.neckLen * 0.4, 0);
+  // Snout: a normal tapered capsule, or a flattened pig-style disc for a flat, upturned nose.
+  let snout;
+  if (cfg.snoutFlat) {
+    snout = new THREE.Mesh(new THREE.CylinderGeometry(cfg.headRad * 0.55, cfg.headRad * 0.5, cfg.headRad * 0.35, 10), bodyMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(cfg.neckLen * 0.75 + cfg.headRad * 0.55, cfg.neckLen * 0.35, 0);
+  } else {
+    snout = new THREE.Mesh(new THREE.CapsuleGeometry(cfg.headRad * 0.4, cfg.headRad * 0.6, 4, 6), bodyMat);
+    snout.rotation.z = Math.PI / 2;
+    snout.position.set(cfg.neckLen * 0.75 + cfg.headRad * 0.75, cfg.neckLen * 0.4, 0);
+  }
   headPivot.add(snout);
   const ears = [-1, 1].map((side) => {
     const ear = new THREE.Mesh(new THREE.ConeGeometry(cfg.earRad, cfg.earRad * 1.6, 5), bodyMat);
@@ -110,14 +162,22 @@ export function buildQuadruped(preset = 'horse', opts = {}) {
     return ear;
   });
   const horns = cfg.horns ? [-1, 1].map((side) => {
-    const h = new THREE.Mesh(new THREE.ConeGeometry(cfg.earRad * 0.6, cfg.earRad * 2.2, 6), hornMat);
-    h.rotation.z = side * 0.5;
+    const hornLen = cfg.hornLen ?? (cfg.earRad * 2.2);
+    const h = new THREE.Mesh(new THREE.ConeGeometry(cfg.earRad * 0.6, hornLen, 6), hornMat);
+    h.rotation.z = side * (cfg.hornCurve ? 0.75 : 0.5);
     h.position.set(cfg.neckLen * 0.55, cfg.neckLen * 0.6 + cfg.headRad * 0.8, side * cfg.headRad * 0.7);
     headPivot.add(h);
     return h;
   }) : [];
+  const beard = cfg.beard ? (() => {
+    const b = new THREE.Mesh(new THREE.ConeGeometry(cfg.headRad * 0.22, cfg.headRad * 0.7, 5), bodyMat);
+    b.rotation.x = Math.PI;
+    b.position.set(cfg.neckLen * 0.85, cfg.neckLen * 0.05, cfg.headRad * 0.35);
+    headPivot.add(b);
+    return b;
+  })() : null;
 
-  // Mane: a row of small wedges either along the neck (horse) or around the head (lion).
+  // Mane: a row of small wedges either along the neck (horse/donkey) or around the head (lion).
   const maneParts = [];
   if (cfg.mane) {
     const maneMat = new THREE.MeshStandardMaterial({ color: cfg.preset === 'lion' ? 0x7a5a2a : 0x2b2420, roughness: 0.9 });
@@ -147,17 +207,29 @@ export function buildQuadruped(preset = 'horse', opts = {}) {
     }
   }
 
-  // Tail: a pivot at the rear so it can swish.
+  // Tail: a pivot at the rear so it can swish. A curly-tail preset (pig) gets a coiled partial torus
+  // instead of the straight cylinder + tuft every other quadruped uses.
   const tailPivot = new THREE.Group();
   tailPivot.position.set(-cfg.bodyLen / 2 - cfg.bodyRad * 0.1, hipY + cfg.bodyRad * 0.25, 0);
   group.add(tailPivot);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(cfg.bodyRad * 0.12, cfg.bodyRad * 0.04, cfg.tailLen, 6), bodyMat);
-  tail.rotation.z = Math.PI / 2 + 0.3;
-  tail.position.set(-cfg.tailLen * 0.42, -cfg.tailLen * 0.18, 0);
-  tailPivot.add(tail);
-  const tailTuft = new THREE.Mesh(new THREE.SphereGeometry(cfg.bodyRad * 0.16, 6, 5), bodyMat);
-  tailTuft.position.set(-cfg.tailLen * 0.85, -cfg.tailLen * 0.35, 0);
-  tailPivot.add(tailTuft);
+  let tail, tailTuft = null;
+  if (cfg.tailCurl) {
+    tail = new THREE.Mesh(
+      new THREE.TorusGeometry(cfg.bodyRad * 0.28, cfg.bodyRad * 0.06, 6, 10, Math.PI * 1.6),
+      bodyMat,
+    );
+    tail.rotation.y = Math.PI / 2;
+    tail.position.set(-cfg.bodyRad * 0.25, 0, 0);
+    tailPivot.add(tail);
+  } else {
+    tail = new THREE.Mesh(new THREE.CylinderGeometry(cfg.bodyRad * 0.12, cfg.bodyRad * 0.04, cfg.tailLen, 6), bodyMat);
+    tail.rotation.z = Math.PI / 2 + 0.3;
+    tail.position.set(-cfg.tailLen * 0.42, -cfg.tailLen * 0.18, 0);
+    tailPivot.add(tail);
+    tailTuft = new THREE.Mesh(new THREE.SphereGeometry(cfg.bodyRad * 0.16, 6, 5), bodyMat);
+    tailTuft.position.set(-cfg.tailLen * 0.85, -cfg.tailLen * 0.35, 0);
+    tailPivot.add(tailTuft);
+  }
 
   // Four legs: pivot at the shoulder/hip, lower leg + hoof/paw, so walk/run can hinge each one.
   const legMat = bodyMat;
@@ -183,7 +255,7 @@ export function buildQuadruped(preset = 'horse', opts = {}) {
 
   group.scale.setScalar(scale);
   group.userData.jitter = between(rng, 0.9, 1.1);
-  group.userData.parts = { body, belly, headPivot, tailPivot, legs, ears, horns, maneParts, stripes, patches };
+  group.userData.parts = { body, belly, headPivot, tailPivot, legs, ears, horns, beard, maneParts, stripes, patches, wool };
 
   function animate(t, mode = 'idle') {
     const j = group.userData.jitter;

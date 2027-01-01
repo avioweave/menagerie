@@ -44,7 +44,7 @@ async function readPixelVariety() {
   });
 }
 
-results.checks.push({ name: 'catalog-has-4-to-6-species', ok: speciesKeys.length >= 4 && speciesKeys.length <= 6 });
+results.checks.push({ name: 'catalog-has-4-to-16-species', ok: speciesKeys.length >= 4 && speciesKeys.length <= 16 });
 
 for (const key of speciesKeys) {
   await page.evaluate((k) => window.demo.setSpecies(k), key);

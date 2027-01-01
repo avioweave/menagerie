@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   VERSION, CATALOG, CATEGORIES, SPECIES_KEYS, buildSpecies,
-  buildQuadruped, buildChicken,
+  buildQuadruped, buildChicken, QUADRUPED_PRESETS,
 } from '../src/index.js';
 
-test('exports a version and a catalog sized to the README\'s 4-5 species scope', () => {
+test('exports a version and a catalog sized to the README\'s growing species scope', () => {
   assert.equal(typeof VERSION, 'string');
   assert.ok(SPECIES_KEYS.length >= 4, 'repo should ship at least 4 species');
-  assert.ok(SPECIES_KEYS.length <= 6, 'keep scope tight per the README (4-5 species)');
+  assert.ok(SPECIES_KEYS.length <= 16, 'keep scope disciplined per the README (a growing species list, not unbounded)');
 });
 
 test('every catalog entry has the fields the README/scope promises', () => {
@@ -125,4 +125,39 @@ test('chicken builder: peck lowers the head, walk moves the legs, idle does neit
   assert.notDeepEqual(legsBefore, legsAfter, 'walking should move the legs from their resting pose');
   animate(0.3, 'idle');
   for (const l of group.userData.parts.legs) assert.equal(l.rotation.x, 0, 'idle should not move the legs');
+});
+
+test('quadruped builder: goat has horns and a beard, sheep has wool, donkey has big ears and a mane', () => {
+  const goat = buildQuadruped('goat', { seed: 1 });
+  const sheep = buildQuadruped('sheep', { seed: 1 });
+  const donkey = buildQuadruped('donkey', { seed: 1 });
+  assert.equal(goat.group.userData.parts.horns.length, 2, 'goat should have two horns');
+  assert.ok(goat.group.userData.parts.beard, 'goat should have a beard');
+  assert.equal(sheep.group.userData.parts.horns.length, 0, 'sheep (this preset) should not have horns');
+  assert.ok(sheep.group.userData.parts.wool.length > 0, 'sheep should have wool tufts');
+  assert.ok(donkey.group.userData.parts.maneParts.length > 0, 'donkey should have a mane');
+  assert.ok(donkey.config.earRad > QUADRUPED_PRESETS.horse.earRad, 'donkey ears should be bigger than a horse\'s');
+});
+
+test('quadruped builder: pig has a flat snout and a curled tail instead of the default straight tail', () => {
+  const pig = buildQuadruped('pig', { seed: 1 });
+  assert.ok(pig.config.snoutFlat, 'pig preset should be flagged snoutFlat');
+  assert.ok(pig.config.tailCurl, 'pig preset should be flagged tailCurl');
+  // curled-tail rig has no separate tuft mesh (the torus coil stands in for both)
+  assert.equal(pig.group.userData.parts.tailPivot.children.length, 1, 'curly tail should be a single coiled mesh');
+});
+
+test('poultry builder: turkey fans its tail in strut mode, duck has a wide bill, webbed feet and no comb', () => {
+  const turkey = buildChicken('broad-breasted-white', { seed: 1 });
+  assert.ok(turkey.group.userData.parts.tailFanParts.length >= 5, 'turkey should have several fan-tail feathers');
+  const baseline = turkey.group.userData.parts.tailFanParts.map((f) => f.rotation.z);
+  turkey.animate(0.5, 'strut');
+  const strutting = turkey.group.userData.parts.tailFanParts.map((f) => f.rotation.z);
+  assert.notDeepEqual(baseline, strutting, 'strut mode should spread the tail fan differently than idle');
+
+  const duck = buildChicken('pekin', { seed: 1 });
+  assert.equal(duck.group.userData.parts.comb, null, 'duck should not have a comb');
+  assert.equal(duck.group.userData.parts.wattle, null, 'duck should not have a wattle');
+  duck.animate(0.2, 'waddle');
+  assert.notEqual(duck.group.rotation.z, 0, 'waddle mode should roll the body side to side');
 });
