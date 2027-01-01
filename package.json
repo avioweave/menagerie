@@ -21,7 +21,8 @@
     "three": ">=0.160.0"
   },
   "devDependencies": {
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "playwright": "^1.66.1"
   },
   "keywords": [
     "avioweave",

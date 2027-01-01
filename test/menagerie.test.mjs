@@ -1,9 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   VERSION, CATALOG, CATEGORIES, SPECIES_KEYS, buildSpecies,
   buildQuadruped, buildChicken, QUADRUPED_PRESETS,
 } from '../src/index.js';
+
+const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+test('docs/src/*.js mirrors src/*.js exactly (no build step, so these must stay byte-identical)', () => {
+  const srcDir = path.join(repoRoot, 'src');
+  const docsSrcDir = path.join(repoRoot, 'docs', 'src');
+  const srcFiles = fs.readdirSync(srcDir).filter((f) => f.endsWith('.js'));
+  assert.ok(srcFiles.length > 0, 'expected source files in src/');
+  for (const f of srcFiles) {
+    const docsFile = path.join(docsSrcDir, f);
+    assert.ok(fs.existsSync(docsFile), `docs/src/${f} is missing -- the live demo mirrors src/, copy it over`);
+    const srcContent = fs.readFileSync(path.join(srcDir, f), 'utf8');
+    const docsContent = fs.readFileSync(docsFile, 'utf8');
+    assert.equal(docsContent, srcContent, `docs/src/${f} has drifted from src/${f} -- the live demo no longer matches the library; copy src/${f} over docs/src/${f}`);
+  }
+});
 
 test('exports a version and a catalog sized to the README\'s growing species scope', () => {
   assert.equal(typeof VERSION, 'string');
